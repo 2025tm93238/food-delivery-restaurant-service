@@ -1,0 +1,348 @@
+openapi: 3.0.3
+
+info:
+  title: Restaurant Service API
+  version: "1.0.0"
+  description: Manages restaurants and menu items. All endpoints are versioned under `/v1`.
+
+servers:
+  - url: http://localhost:3002
+    description: Local (direct)
+  - url: http://localhost:3000
+    description: Local (via API Gateway)
+
+tags:
+  - name: Health
+  - name: Restaurants
+  - name: Menu
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Service health check
+      responses:
+        "200": { description: Service is up }
+
+  /v1/restaurants:
+    post:
+      tags: [Restaurants]
+      summary: Create a restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestaurantCreate" }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/RestaurantEnvelope" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+    get:
+      tags: [Restaurants]
+      summary: List restaurants with pagination & filters
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: cuisine
+          schema: { type: string }
+        - in: query
+          name: is_open
+          schema: { type: boolean }
+        - in: query
+          name: min_rating
+          schema: { type: number }
+      responses:
+        "200":
+          description: Paginated list
+          content: { application/json: { schema: { $ref: "#/components/schemas/RestaurantList" } } }
+
+  /v1/restaurants/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Restaurants]
+      summary: Get restaurant by ID
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/RestaurantEnvelope" } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Restaurants]
+      summary: Update a restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestaurantUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/RestaurantEnvelope" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Restaurants]
+      summary: Delete a restaurant
+      responses:
+        "200": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/restaurants/{id}/open:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    patch:
+      tags: [Restaurants]
+      summary: Toggle restaurant open/closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_open]
+              properties:
+                is_open: { type: boolean }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/RestaurantEnvelope" } } }
+
+  /v1/restaurants/{restaurantId}/menu:
+    parameters:
+      - in: path
+        name: restaurantId
+        required: true
+        schema: { type: integer }
+    post:
+      tags: [Menu]
+      summary: Add a menu item to a restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MenuItemCreate" }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/MenuItemEnvelope" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    get:
+      tags: [Menu]
+      summary: List menu items for a restaurant
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/MenuItem" }
+
+  /v1/menu/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Menu]
+      summary: Get menu item by ID
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/MenuItemEnvelope" } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Menu]
+      summary: Update a menu item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MenuItemUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/MenuItemEnvelope" } } }
+    delete:
+      tags: [Menu]
+      summary: Delete a menu item
+      responses:
+        "200": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/menu/{id}/availability:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    patch:
+      tags: [Menu]
+      summary: Toggle item availability
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_available]
+              properties:
+                is_available: { type: boolean }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/MenuItemEnvelope" } } }
+
+  /v1/menu/{id}/price:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    patch:
+      tags: [Menu]
+      summary: Update item price
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [price]
+              properties:
+                price: { type: number, minimum: 0.01, example: 249.99 }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/MenuItemEnvelope" } } }
+
+components:
+  parameters:
+    Page:
+      in: query
+      name: page
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+
+  schemas:
+    Restaurant:
+      type: object
+      properties:
+        restaurant_id: { type: integer }
+        name: { type: string }
+        cuisine: { type: string, nullable: true }
+        city: { type: string }
+        rating: { type: number, minimum: 0, maximum: 5 }
+        is_open: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    RestaurantCreate:
+      type: object
+      required: [name, city]
+      properties:
+        name: { type: string, maxLength: 100 }
+        cuisine: { type: string, maxLength: 50, nullable: true }
+        city: { type: string, maxLength: 50 }
+        rating: { type: number, minimum: 0, maximum: 5, default: 0 }
+        is_open: { type: boolean, default: true }
+
+    RestaurantUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, maxLength: 100 }
+        cuisine: { type: string, maxLength: 50, nullable: true }
+        city: { type: string, maxLength: 50 }
+        rating: { type: number, minimum: 0, maximum: 5 }
+        is_open: { type: boolean }
+
+    RestaurantEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Restaurant" }
+
+    RestaurantList:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Restaurant" }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+
+    MenuItem:
+      type: object
+      properties:
+        item_id: { type: integer }
+        restaurant_id: { type: integer }
+        name: { type: string }
+        category: { type: string, nullable: true }
+        price: { type: number }
+        is_available: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    MenuItemCreate:
+      type: object
+      required: [name, price]
+      properties:
+        name: { type: string, maxLength: 100 }
+        category: { type: string, maxLength: 50, nullable: true }
+        price: { type: number, minimum: 0.01 }
+        is_available: { type: boolean, default: true }
+
+    MenuItemUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, maxLength: 100 }
+        category: { type: string, maxLength: 50, nullable: true }
+        price: { type: number, minimum: 0.01 }
+        is_available: { type: boolean }
+
+    MenuItemEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/MenuItem" }
+
+    Error:
+      type: object
+      required: [code, message, correlationId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        correlationId: { type: string, format: uuid }
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
